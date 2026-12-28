@@ -37,7 +37,7 @@ python3 build.py
 - ข้อมูลถูกบีบอัดแล้วล็อกด้วย AES-GCM ในเครื่องก่อนส่ง
 - รวมข้อมูลทีละรายการ ใช้อันที่แก้ล่าสุด และจำรายการที่ลบไว้ เซิร์ฟเวอร์ปฏิเสธการเขียนทับถ้าเครื่องนั้นยังไม่เห็นข้อมูลล่าสุด
 
-ตั้งค่าใน Cloudflare Workers Builds: Build command `python3 build.py`, Deploy command `npx wrangler deploy` และแก้ `name` ใน `wrangler.jsonc` ให้ตรงกับชื่อ Worker ของตัวเอง
+ตั้งค่าใน Cloudflare Workers Builds: Deploy command `npx wrangler deploy` ส่วน Build command เว้นว่างได้ เพราะ `dist/` อยู่ใน repo แล้ว (แก้ `app/` เมื่อไหร่ ต้องรัน `python3 build.py` ก่อน commit) และแก้ `name` ใน `wrangler.jsonc` ให้ตรงกับชื่อ Worker ของตัวเอง
 
 ## โครงสร้าง
 
