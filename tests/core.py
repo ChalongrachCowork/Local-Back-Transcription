@@ -1,0 +1,35 @@
+import pathlib
+DIST=str(pathlib.Path(__file__).resolve().parent.parent/'dist')
+import subprocess,time
+from playwright.sync_api import sync_playwright
+srv=subprocess.Popen(['python3','-m','http.server','8123','-d',DIST],stderr=subprocess.DEVNULL);time.sleep(1)
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch(channel='chrome')
+    c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=1,timezone_id='Asia/Shanghai',locale='th-TH')
+    g=c.new_page();errs=[];g.on('pageerror',lambda e:errs.append(str(e)))
+    c.route('**/api.frankfurter.dev/**',lambda r:r.abort())
+    c.route('**/open.er-api.com/**',lambda r:r.fulfill(json={'result':'success','rates':{'THB':4.5}},headers={'access-control-allow-origin':'*'}))
+    g.clock.set_fixed_time('2026-12-28T15:45:00+08:00')
+    g.goto('http://localhost:8123/');g.wait_for_timeout(700)
+    def add(btn,cur,a,cat,note='',date=None):
+        g.click(btn);g.click(f'#curs [data-v={cur}]');g.fill('#amount',a);g.click(f'#chips >> text="{cat}"');g.fill('#note',note)
+        if date:g.fill('#date',date)
+        if note=='shot':g.screenshot(path='/tmp/f.png')
+        g.click('#save');g.wait_for_timeout(100)
+    T=lambda i:g.inner_text(i)
+    add('#addIn','THB','10,000','ทางบ้าน',date='2026-12-01')
+    add('#addOut','CNY','100','อาหาร','ข้าว','2026-12-10')
+    add('#addOut','THB','1550','ค่าห้อง น้ำ ไฟ',date='2026-12-15')
+    print('expect 2000/day:',T('#big'),T('#sLeft'))
+    add('#addOut','CNY','20.50','อื่นๆ','shot')
+    print('still 2000, today 92.25:',T('#big'),'|',T('#lead'),'|',T('#sub'),'|',T('#sLeft'))
+    g.screenshot(path='/tmp/m.png',full_page=True)
+    g.click('.it >> nth=0');g.click('#del');g.wait_for_timeout(100);n1=g.locator('.it').count();g.click('#undo');g.wait_for_timeout(100);print('del/undo',n1,g.locator('.it').count())
+    g.click('#addOut');g.fill('#amount','abc');g.click('#save');print('bad input:',T('#err'));g.click('#close')
+    dump=g.evaluate("new Promise(r=>{const q=indexedDB.open('money');q.onsuccess=()=>{const a=q.result.transaction('items').objectStore('items').getAll();a.onsuccess=()=>r(JSON.stringify({items:a.result}))}})")
+    g.wait_for_timeout(800);c.set_offline(True);srv.terminate();g.reload();g.wait_for_timeout(500);print('offline reload:',T('#big'),g.locator('.it').count());c.set_offline(False)
+    print('hscroll',g.evaluate('document.documentElement.scrollWidth'))
+    g.click('#openSet');g.fill('#impT',dump);g.click('#imp');g.wait_for_timeout(100);print(T('#setM'));g.click('#closeS')
+    g.click('#next');print('next month:',T('#mon'),T('#big'));print('errors',errs)
+finally: srv.terminate()

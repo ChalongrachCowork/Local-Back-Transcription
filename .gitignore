@@ -1,0 +1,8 @@
+dist/
+money-app.zip
+__pycache__/
+.DS_Store
+# กันเผลอเอาข้อมูลเงินจริงขึ้น repo
+money-*.json
+*.csv
+*.xlsx
