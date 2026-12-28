@@ -133,7 +133,17 @@ main section{padding-top:28px}
 <section class="pg" id="pg2" aria-label="โปรไฟล์"><main class="w">
 <section><h2>ธีม</h2><div class="opt" id="theme"><button data-v="auto">ตามเครื่อง</button><button data-v="light">สว่าง</button><button data-v="dark">มืด</button></div></section>
 <section><h2>มาสคอต</h2><div class="masc" id="masc"></div></section>
-<section><h2>ข้อมูลในเครื่องนี้</h2><div class="info"><p><span>จดไว้ทั้งหมด</span><b id="infN"></b></p><p><span>กำลังเปิดจาก</span><b id="infW"></b></p></div><p class="note" id="infT"></p></section>
+<section id="sySec"><h2>ซิงก์คอมกับมือถือ</h2>
+<div id="syOff"><p style="margin-top:8px">ใช้รหัสเดียวกันทั้งสองเครื่อง ข้อมูลจะตรงกันเอง และถูกล็อกในเครื่องก่อนส่ง เซิร์ฟเวอร์อ่านยอดเงินไม่ได้</p>
+<div class="row" style="margin-top:12px"><button class="main" id="syNew">เครื่องแรก: สร้างรหัส</button><button class="quiet" id="syJoin">มีรหัสแล้ว</button></div>
+<form id="syF" hidden style="margin-top:14px;display:grid;gap:10px" novalidate><label class="f">รหัสจากอีกเครื่อง<input id="syIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label><button class="main">เชื่อมเครื่องนี้</button></form></div>
+<div id="syOn" hidden><div class="info"><p><span>สถานะ</span><b id="syS"></b></p></div>
+<div class="row" style="margin-top:12px"><button class="main" id="syGo">ซิงก์เดี๋ยวนี้</button><button class="quiet" id="syShow">ดูรหัส</button><button class="del" id="syStop">เลิกซิงก์</button></div>
+<div id="syCode" hidden style="margin-top:12px"><p style="font-size:24px;font-weight:700;letter-spacing:.04em" id="syC"></p><p class="note" style="margin-top:4px">พิมพ์รหัสนี้ในอีกเครื่อง ใครมีรหัสนี้เปิดข้อมูลเงินได้ทั้งหมด อย่าส่งในแชต และจดเก็บไว้ ถ้าหายทุกเครื่องจะกู้ข้อมูลจากเซิร์ฟเวอร์ไม่ได้</p></div>
+<div id="syAsk" hidden style="margin-top:12px"><p>เลิกซิงก์แล้วข้อมูลในเครื่องนี้ยังอยู่</p><div class="row" style="margin-top:8px"><button class="quiet" id="syOne">เลิกแค่เครื่องนี้</button><button class="quiet" id="syAll" style="color:var(--red)">เลิกและลบข้อมูลบนเซิร์ฟเวอร์</button></div></div></div>
+<p class="err" id="syE" role="status" style="margin-top:10px"></p></section>
+<section><h2>ข้อมูลในเครื่องนี้</h2><div class="info"><p><span>จดไว้ทั้งหมด</span><b id="infN"></b></p><p><span>กำลังเปิดจาก</span><b id="infW"></b></p><p><span>เวอร์ชัน</span><b id="infV"></b></p></div>
+<button class="quiet" id="upd" style="margin-top:12px">เช็กอัปเดต</button><p class="note" id="updM" role="status"></p><p class="note" id="infT"></p></section>
 </main></section></div>
 <div class="bar"><nav class="tabs" aria-label="หน้า"><button data-p="0" aria-current="true">เงินของฉัน</button><button data-p="1">เรตหยวน</button><button data-p="2">โปรไฟล์</button></nav><button class="quiet" id="addIn">+ เงินเข้า</button><button class="main" id="addOut">+ เงินออก</button></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastT"></span><button id="undo">เลิกทำ</button></div>
@@ -222,6 +232,7 @@ const num=s=>{s=String(s).replace(/[,\s]/g,'');return /^(\d+\.?\d*|\.\d+)$/.test
 const okDate=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&new Date(d+'T00:00:00Z').toJSON()?.slice(0,10)===d;
 const okRate=v=>v>2&&v<12; // เรตกลางที่เพี้ยนเกินนี้ถือว่าข้อมูลผิด ไม่เอามาใช้
 const preview=window.top!==window.self;
+const VERSION='1.8'; // ต้องตรงกับเลขใน sw.js
 let items=[],rate=null,view=today().slice(0,7),seen=today(),F=null,db=null,undo=null,timer;
 
 // ---------- เก็บข้อมูลในเครื่อง (IndexedDB) ----------
@@ -235,10 +246,21 @@ const store=async(fn,quiet)=>{
   for(let i=0;i<2;i++)try{if(!db||i)await openDb();await write(fn);return true}catch(e){}
   if(!quiet)warn('บันทึกลงเครื่องไม่สำเร็จ รายการนี้ยังไม่ถูกจด ลองปิดแล้วเปิดแอปใหม่');return false;
 };
+// ทุกการแก้ข้อมูลผ่านตรงนี้: ใส่เวลาที่แก้ (m) ให้แต่ละรายการ และจำรายการที่ลบไว้ (dead) เพื่อให้ซิงก์รู้ว่าอันไหนใหม่กว่า
+let dead={},clock=0,queue=Promise.resolve();
+const stamp=()=>clock=Math.max(Date.now(),clock+1);
+const lock=fn=>{const r=queue.then(fn);queue=r.catch(()=>{});return r};
+const commit=({put=[],del=[],rate:rt,cycle:cy})=>lock(async()=>{
+  const m=stamp(),P=put.map(x=>({...x,m})),d2={...dead};P.forEach(x=>delete d2[x.id]);del.forEach(id=>d2[id]=m);
+  const c2=cy?{...cy,m}:null;
+  if(!await store(t=>{const o=t.objectStore('items'),k=t.objectStore('meta');del.forEach(id=>o.delete(id));P.forEach(x=>o.put(x));k.put(d2,'dead');if(rt)k.put(rt,'rate');if(c2)k.put(c2,'cycle')}))return false;
+  const gone=new Set([...del,...P.map(x=>x.id)]);items=items.filter(x=>!gone.has(x.id)).concat(P);dead=d2;if(rt)rate=rt;if(c2)cycle=c2;
+  syncSoon();return true;
+});
 // สำเนาชุดที่ 2 ในเครื่อง เผื่อฐานข้อมูลหลักว่างหรือเปิดไม่ได้
 let loaded=false;
-const copyOut=()=>{if(loaded)try{localStorage.setItem('money-copy',JSON.stringify({items,cycle}))}catch(e){}};
-const copyIn=()=>{try{const o=JSON.parse(localStorage.getItem('money-copy'));return{items:o.items.filter(good),cycle:o.cycle}}catch(e){return{items:[]}}};
+const copyOut=()=>{if(loaded)try{localStorage.setItem('money-copy',JSON.stringify({items,cycle,sync:sync&&sync.code}))}catch(e){}};
+const copyIn=()=>{try{const o=JSON.parse(localStorage.getItem('money-copy'));return{items:o.items.filter(good),cycle:o.cycle,sync:o.sync}}catch(e){return{items:[]}}};
 
 // ---------- คำนวณ ----------
 // cycle.pay = วันเงินเข้ารอบหน้า, cycle.anchor = ยอดเงินจริงที่ตั้งไว้ (รายการก่อนหน้านั้นถือว่ารวมอยู่ในยอดแล้ว)
@@ -368,6 +390,7 @@ function drawPrefs(){
   if(prefs.theme!=='auto')root.dataset.theme=prefs.theme;else if(theme0)root.dataset.theme=theme0;else delete root.dataset.theme;
   document.querySelectorAll('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===prefs.theme));
   $('masc').innerHTML=Object.keys(MASCOT).map(k=>`<button data-v="${k}" aria-pressed="${k===prefs.mascot}">${pet('chill','',k)}${MASCOT[k].name}</button>`).join('');
+  $('infV').textContent=VERSION;$('upd').hidden=preview;
   $('infW').textContent=preview?'หน้าเดโม':standalone?'ไอคอนบนหน้าโฮม':'เบราว์เซอร์';
   $('infT').textContent=standalone?'ถูกที่แล้ว จดจากไอคอนนี้ที่เดียว และสำรองข้อมูลเดือนละครั้ง':'ข้อมูลของเบราว์เซอร์ เดโม และไอคอนบนหน้าโฮมแยกกันคนละชุด เลือกจดที่เดียว แนะนำให้ใช้ไอคอน';
 }
@@ -616,19 +639,19 @@ $('form').onsubmit=async e=>{
   $('err').textContent=bad;$('err').hidden=!bad;if(bad)return;
   const x={id:F.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:F.at||Date.now(),type:F.type,cur:F.cur,amt,rate:r,thb:Math.round(amt*r),cat:F.cat,note:$('note').value.trim(),date};
   const nr=x.cur==='CNY'&&!F.id&&(!rate||rate.v!==r)?{v:r,src:'me',date:today()}:null;
-  saving=true;const done=await store(t=>{t.objectStore('items').put(x);if(nr)t.objectStore('meta').put(nr,'rate')});saving=false;if(!done)return;
-  if(nr)rate=nr;try{localStorage.cur=x.cur}catch(e){}
-  items=items.filter(i=>i.id!==x.id).concat(x);view=date.slice(0,7);$('dlg').close();const was=shown,isNew=!F.id;draw();react(x,was,isNew);
+  saving=true;const done=await commit({put:[x],rate:nr});saving=false;if(!done)return;
+  try{localStorage.cur=x.cur}catch(e){}
+  view=date.slice(0,7);$('dlg').close();const was=shown,isNew=!F.id;draw();react(x,was,isNew);
 };
-$('del').onclick=async()=>{const x=items.find(i=>i.id===F.id);if(!x||!await store(t=>t.objectStore('items').delete(x.id)))return;
-  items=items.filter(i=>i!==x);$('dlg').close();draw();say('del','hop');toast('ลบแล้ว',async()=>{if(await store(t=>t.objectStore('items').put(x)))items.push(x)})};
+$('del').onclick=async()=>{const x=items.find(i=>i.id===F.id);if(!x||!await commit({del:[x.id]}))return;
+  $('dlg').close();draw();say('del','hop');toast('ลบแล้ว',()=>commit({put:[x]}))};
 const toast=(t,fn)=>{undo=fn;$('toastT').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,8000)};
 $('undo').onclick=async()=>{await undo?.();$('toast').hidden=true;draw();idle()};
 const step=k=>{const [y,m]=view.split('-').map(Number);view=iso(new Date(y,m-1+k,1)).slice(0,7);draw();idle()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 
 // ---------- รอบเงิน ----------
-const saveCycle=async c=>{if(!await store(t=>t.objectStore('meta').put(c,'cycle')))return false;cycle=c;draw();calc().any&&calc().money>0&&calc().state==='now'?say('cycle','hop','spark'):idle();return true};
+const saveCycle=async c=>{if(!await commit({cycle:c}))return false;draw();calc().any&&calc().money>0&&calc().state==='now'?say('cycle','hop','spark'):idle();return true};
 $('openPay').onclick=()=>{
   const a=cycle.anchor;$('payDt').value=cycle.pay?nextPay():'';$('payDt').min=month(today(),+today().slice(8),0);$('haveT').value=$('haveC').value='';$('payE').hidden=true;$('payX').hidden=!a;
   $('haveN').textContent='แอปคิดว่ามี '+fmt(balance(iso(new Date(Date.now()+864e5))))+(a?' (ตั้งยอดไว้เมื่อ '+dShort(a.date)+')':' จากรายการที่จดไว้')+' ถ้าตรงแล้วเว้นว่างได้ ถ้าใส่ แอปจะเริ่มนับใหม่จากยอดนี้';
@@ -669,11 +692,11 @@ const pass=()=>{const p=$('bkP').value;if(p&&p.length<8){$('setM').textContent='
 const locked=p=>p?' ล็อกรหัสแล้ว':' ไม่ได้ล็อกรหัส เก็บให้ดี';
 $('openSet').onclick=()=>{$('setM').textContent='';$('setD').showModal()};$('closeS').onclick=()=>$('setD').close();
 const askWipe=on=>{$('wipeQ').hidden=!on;$('wipe').hidden=on};
-$('wipe').onclick=()=>{$('wipeT').textContent=`จะลบ ${items.length} รายการ วันเงินเข้า และยอดเงินที่ตั้งไว้ ลบแล้วเอากลับมาไม่ได้ ถ้าไม่มีไฟล์สำรอง`;askWipe(true);$('wipeQ').scrollIntoView({block:'end'})};
+$('wipe').onclick=()=>{$('wipeT').textContent=`จะลบ ${items.length} รายการ วันเงินเข้า และยอดเงินที่ตั้งไว้ ลบแล้วเอากลับมาไม่ได้ ถ้าไม่มีไฟล์สำรอง${sync?' เครื่องนี้จะเลิกซิงก์ด้วย ส่วนข้อมูลในอีกเครื่องและบนเซิร์ฟเวอร์ยังอยู่':''}`;askWipe(true);$('wipeQ').scrollIntoView({block:'end'})};
 $('wipeNo').onclick=()=>askWipe(false);
 $('wipeYes').onclick=async()=>{
-  if(!await store(t=>{t.objectStore('items').clear();t.objectStore('meta').clear()}))return;
-  items=[];rate=null;cycle={pay:null,anchor:null};W=null;copyOut();undo=null;$('toast').hidden=true;tried=0;if(!preview)hist=null;
+  if(!await lock(async()=>{if(!await store(t=>{t.objectStore('items').clear();t.objectStore('meta').clear()}))return false;items=[];dead={};sync=null;return true}))return;
+  drawSync();rate=null;cycle={pay:null,anchor:null};W=null;copyOut();undo=null;$('toast').hidden=true;tried=0;if(!preview)hist=null;
   try{localStorage.removeItem('cur')}catch(e){}
   view=today().slice(0,7);$('setD').close();draw();drawFx();pg.scrollTo({left:0});$('pg0').scrollTo({top:0});idle();getRate();getHist();
 };
@@ -699,8 +722,7 @@ async function restore(s){
   let L,cy;try{const o=JSON.parse(await unpack(s,$('bkP').value));L=o.items;cy=o.cycle;if(!Array.isArray(L))throw 0}catch(e){$('setM').textContent=/[\u0E00-\u0E7F]/.test(e?.message)?e.message:'อ่านข้อมูลไม่ได้ ใช้ไฟล์หรือข้อความที่สำรองจากแอปนี้';return}
   const ok=L.filter(good).map(x=>({id:x.id,at:x.at,type:x.type,cur:x.cur,amt:x.amt,rate:x.rate,thb:x.thb,cat:x.cat,note:x.note.slice(0,80),date:x.date}));
   const ids=new Set(items.map(x=>x.id)),add=ok.filter(x=>!ids.has(x.id)&&ids.add(x.id));
-  if(add.length&&!await store(t=>add.forEach(x=>t.objectStore('items').put(x))))return;
-  items=items.concat(add);
+  if(add.length&&!await commit({put:add}))return;
   const P=cy?.pay,A=cy?.anchor,okP=P&&okDate(P.date)&&Number.isInteger(P.day)&&P.day>=1&&P.day<=31,okA=A&&okDate(A.date)&&Number.isFinite(A.at)&&Number.isSafeInteger(A.thb);
   if(!cycle.pay&&!cycle.anchor&&(okP||okA))await saveCycle({pay:okP?{date:P.date,day:P.day}:null,anchor:okA?{date:A.date,at:A.at,thb:A.thb}:null});
   draw();idle();$('setM').textContent=`กู้คืน ${add.length} รายการ`+(ok.length-add.length?` มีอยู่แล้ว ${ok.length-add.length}`:'')+(L.length-ok.length?` อ่านไม่ได้ ${L.length-ok.length}`:'');
@@ -792,41 +814,156 @@ $('wxGo').onclick=async()=>{
   const pick=W.add.filter(x=>x.on),neu=pick.map(x=>({id:x.id,at:x.at,type:x.type,cur:'CNY',amt:x.amt,rate:r,thb:Math.round(x.amt*r),cat:x.cat,note:x.note,date:x.date}));
   const before=W.fix.map(f=>f[0]),after=W.fix.filter(f=>f[1]>0).map(([e,a])=>({...e,amt:a,thb:Math.round(a*e.rate)})),nr=neu.length&&(!rate||rate.v!==r)?{v:r,src:'me',date:today()}:null;
   $('wxGo').disabled=true;
-  if(!await store(t=>{const o=t.objectStore('items');before.forEach(x=>o.delete(x.id));[...neu,...after].forEach(x=>o.put(x));if(nr)t.objectStore('meta').put(nr,'rate')})){$('wxGo').disabled=false;return}
-  if(nr)rate=nr;const out=new Set([...neu,...before].map(x=>x.id));
-  items=items.filter(x=>!out.has(x.id)).concat(neu,after);if(neu[0])view=neu[0].date.slice(0,7);
+  const kept=new Set(after.map(x=>x.id));
+  if(!await commit({put:[...neu,...after],del:before.filter(x=>!kept.has(x.id)).map(x=>x.id),rate:nr})){$('wxGo').disabled=false;return}
+  if(neu[0])view=neu[0].date.slice(0,7);
   $('wxD').close();draw();
   pg.scrollTo({left:0});$('pg0').scrollTo({top:0});const cb=calc();if(neu.length&&cb.state==='now'&&cb.money>0&&cb.rest>=0){coins('out','CNY');say('bill','gulp','sweat',{c:neu.length})}else idle();
-  toast(`นำเข้าแล้ว ${neu.length} รายการ`,async()=>{if(await store(t=>{const o=t.objectStore('items');neu.forEach(x=>o.delete(x.id));before.forEach(x=>o.put(x))}))items=items.filter(x=>!out.has(x.id)).concat(before)});
+  toast(`นำเข้าแล้ว ${neu.length} รายการ`,()=>commit({put:before,del:neu.map(x=>x.id)}));
 };
+
+// ---------- ซิงก์หลายเครื่อง ----------
+// รหัสซิงก์สุ่ม 120 บิต แตกเป็น 3 อย่าง: ชื่อห้อง, กุญแจเข้าห้อง, กุญแจล็อกข้อมูล เซิร์ฟเวอร์ได้แค่ 2 อย่างแรก
+let sync=null,syncAt=0,syncing=null,syncMsg='',syncT;
+const AZ='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',HX=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const newCode=()=>[...crypto.getRandomValues(new Uint8Array(24))].map(x=>AZ[x&31]).join('');
+const tidy=t=>t.toUpperCase().replace(/[\s-]/g,''),showCode=c=>c.match(/.{4}/g).join('-');
+const okCode=c=>typeof c==='string'&&c.length===24&&[...c].every(x=>AZ.includes(x));
+let keyMemo=null;
+async function keys(code){
+  if(keyMemo?.code===code)return keyMemo;
+  const te=new TextEncoder(),k=await crypto.subtle.importKey('raw',te.encode(code),'HKDF',false,['deriveBits','deriveKey']),h=i=>({name:'HKDF',hash:'SHA-256',salt:te.encode('money-sync-1'),info:te.encode(i)});
+  return keyMemo={code,room:HX(await crypto.subtle.deriveBits(h('room'),k,128)),auth:HX(await crypto.subtle.deriveBits(h('auth'),k,256)),key:await crypto.subtle.deriveKey(h('data'),k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])};
+}
+const pipe=(u,s)=>new Response(new Blob([u]).stream().pipeThrough(s)).arrayBuffer();
+async function seal(o,k){const iv=crypto.getRandomValues(new Uint8Array(12)),z=await pipe(new TextEncoder().encode(JSON.stringify(o)),new CompressionStream('gzip')),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,z)),r=new Uint8Array(12+c.length);r.set(iv);r.set(c,12);return r}
+async function unseal(b,k){const u=new Uint8Array(b);return JSON.parse(new TextDecoder().decode(await pipe(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},k,u.subarray(12)),new DecompressionStream('gzip'))))}
+const fail=t=>Object.assign(Error(t),{say:1});
+async function call(K,method,rev,body){
+  let r;try{r=await fetch('/sync/'+K.room,{method,body,cache:'no-store',signal:AbortSignal.timeout(20000),headers:{authorization:'Bearer '+K.auth,...(method==='PUT'?{'x-rev':String(rev)}:{})}})}catch(e){throw fail('ต่อเซิร์ฟเวอร์ไม่ได้ ถ้าอยู่จีนลองเปิด VPN')}
+  if(r.headers.get('x-sync')!=='1')throw fail('โฮสต์นี้ยังไม่ได้เปิดระบบซิงก์');
+  if(r.status===507)throw fail('สร้างห้องซิงก์ครบจำนวนแล้ว ต้องลบห้องเก่าก่อน');
+  if(r.status===413)throw fail('ข้อมูลใหญ่เกินที่ซิงก์ได้');
+  if(![200,204,404,409].includes(r.status))throw fail('เซิร์ฟเวอร์ตอบผิดพลาด ('+r.status+')');
+  return r;
+}
+const okM=m=>Number.isSafeInteger(m)&&m>0&&m<Date.now()+864e5;
+const okCycle=c=>c&&(!c.pay||okDate(c.pay.date)&&Number.isInteger(c.pay.day)&&c.pay.day>=1&&c.pay.day<=31)&&(!c.anchor||okDate(c.anchor.date)&&Number.isFinite(c.anchor.at)&&Number.isSafeInteger(c.anchor.thb));
+// รวมของอีกเครื่องเข้ามา: แต่ละรายการใช้อันที่แก้ล่าสุด บอกกลับว่าเครื่องนี้มีอะไรที่ฝั่งโน้นยังไม่มีไหม
+const canon=x=>JSON.stringify([x.at,x.type,x.cur,x.amt,x.rate,x.thb,x.cat,x.note,x.date]);
+const mergeIn=(R,alive)=>lock(async()=>{
+  if(!alive())throw fail('เลิกซิงก์แล้ว'); // กดรีเซ็ตหรือเลิกซิงก์ระหว่างทาง ห้ามเขียนของเก่ากลับ
+  const mine=new Map(items.map(x=>[x.id,x])),theirs=new Map((Array.isArray(R.items)?R.items:[]).filter(good).map(x=>[x.id,{id:x.id,at:x.at,type:x.type,cur:x.cur,amt:x.amt,rate:x.rate,thb:x.thb,cat:x.cat,note:x.note.slice(0,80),date:x.date,m:okM(x.m)?x.m:0}]));
+  const rd=Object.fromEntries(Object.entries(R.dead||{}).filter(e=>okM(e[1]))),put=[],del=[],d2={...dead};let push=false;
+  const at=(map,d,id)=>map.has(id)?[map.get(id).m||0,canon(map.get(id))]:Object.hasOwn(d,id)?[d[id],'']:[-1,''];
+  for(const id of new Set([...mine.keys(),...theirs.keys(),...Object.keys(dead),...Object.keys(rd)])){
+    const a=at(mine,dead,id),b=at(theirs,rd,id);
+    if(a[0]===b[0]&&a[1]===b[1])continue;
+    if(b[0]>a[0]||b[0]===a[0]&&b[1]>a[1]){if(theirs.has(id)){put.push(theirs.get(id));delete d2[id]}else{d2[id]=rd[id];if(mine.has(id))del.push(id)}}else push=true;
+  }
+  let c2=null;const cm=cycle.m||0,rc=okCycle(R.cycle)&&R.cycle,rm=rc&&okM(rc.m)?rc.m:0;
+  if(rm>cm)c2={pay:rc.pay?{date:rc.pay.date,day:rc.pay.day}:null,anchor:rc.anchor?{date:rc.anchor.date,at:rc.anchor.at,thb:rc.anchor.thb}:null,m:rm};else if(cm>rm)push=true;
+  const news=put.length+del.length+(c2?1:0);
+  if(news||Object.keys(d2).length!==Object.keys(dead).length){
+    if(!await store(t=>{const o=t.objectStore('items'),k=t.objectStore('meta');del.forEach(id=>o.delete(id));put.forEach(x=>o.put(x));k.put(d2,'dead');if(c2)k.put(c2,'cycle')}))throw fail('เขียนลงเครื่องไม่สำเร็จ');
+    const gone=new Set([...del,...put.map(x=>x.id)]);items=items.filter(x=>!gone.has(x.id)).concat(put);dead=d2;if(c2)cycle=c2;clock=Math.max(clock,...put.map(x=>x.m),...Object.values(d2),c2?c2.m:0);
+  }
+  return{push,news};
+});
+async function syncOnce(code,mode){
+  const K=await keys(code),alive=()=>mode||sync?.code===code;
+  for(let i=0;i<5;i++){
+    const r=await call(K,'GET');let rev=0,push=true,news=0;
+    if(r.status===404){if(mode==='join')throw fail('ไม่เจอรหัสนี้ เช็กตัวสะกดอีกที');if(mode!=='new')throw fail('ข้อมูลบนเซิร์ฟเวอร์ถูกลบแล้ว กดเลิกซิงก์แล้วสร้างรหัสใหม่')}
+    else{rev=+r.headers.get('x-rev');let o;try{o=await unseal(await r.arrayBuffer(),K.key)}catch(e){throw fail('เปิดข้อมูลบนเซิร์ฟเวอร์ไม่ได้')}({push,news}=await mergeIn(o,alive))}
+    if(news){draw();if($('dlg').open===false)idle()}
+    if(!push)return;if(!alive())throw fail('เลิกซิงก์แล้ว');
+    const w=await call(K,'PUT',rev,await seal({v:1,items,dead,cycle},K.key));
+    if(w.status===200)return; // 409 = อีกเครื่องเพิ่งเขียน ไปอ่านใหม่แล้วรวมอีกรอบ
+  }
+  throw fail('อีกเครื่องกำลังเขียนอยู่ เดี๋ยวลองใหม่');
+}
+// ซิงก์ทีละรอบ ถ้ามีคนเรียกซ้ำระหว่างทำอยู่ ให้ทำต่ออีกรอบ
+let again=false;
+function syncNow(){
+  if(!sync||preview||!loaded)return Promise.resolve();
+  if(syncing){again=true;return syncing}
+  clearTimeout(syncT);syncAt=Date.now();const code=sync.code;syncMsg='กำลังซิงก์...';drawSync();
+  return syncing=(async()=>{
+    try{await syncOnce(code);if(sync?.code===code){sync={...sync,ok:Date.now()};await store(t=>t.objectStore('meta').put(sync,'sync'),true)}syncMsg=''}
+    catch(e){syncMsg=e.say?e.message:'ซิงก์ไม่สำเร็จ เดี๋ยวลองใหม่'}
+    syncing=null;drawSync();if(again){again=false;syncSoon()}
+  })();
+}
+function syncSoon(){if(sync&&!preview){clearTimeout(syncT);syncT=setTimeout(syncNow,1500)}}
+function drawSync(){
+  $('sySec').hidden=preview;$('syOff').hidden=!!sync;$('syOn').hidden=!sync;
+  if(sync){const t=sync.ok?new Date(sync.ok):null;$('syS').textContent=syncMsg||(t?'ตรงกันแล้ว '+(iso(t)===today()?'':dShort(iso(t))+' ')+p2(t.getHours())+':'+p2(t.getMinutes()):'ยังไม่เคยซิงก์');$('syC').textContent=showCode(sync.code)}
+  else $('syCode').hidden=$('syAsk').hidden=true;
+}
+async function begin(code,mode){
+  $('syE').textContent='กำลังเชื่อม...';$('syNew').disabled=true;
+  try{await syncOnce(code,mode);sync={code,ok:Date.now()};syncMsg='';syncAt=Date.now();await store(t=>t.objectStore('meta').put(sync,'sync'));copyOut();$('syE').textContent='';$('syIn').value='';$('syF').hidden=true;$('syCode').hidden=mode!=='new'}
+  catch(e){$('syE').textContent=e.say?e.message:'เชื่อมไม่สำเร็จ ลองใหม่อีกครั้ง'}
+  $('syNew').disabled=false;drawSync();
+}
+$('syNew').onclick=()=>begin(newCode(),'new');
+$('syJoin').onclick=()=>{$('syF').hidden=!$('syF').hidden;if(!$('syF').hidden)$('syIn').focus()};
+$('syF').onsubmit=e=>{e.preventDefault();const c=tidy($('syIn').value);if(!okCode(c)){$('syE').textContent='รหัสต้องมี 24 ตัว และไม่มีเลข 0 กับ 1 หรือตัว O กับ I';return}begin(c,'join')};
+$('syGo').onclick=()=>syncNow();
+$('syShow').onclick=()=>$('syCode').hidden=!$('syCode').hidden;
+$('syStop').onclick=()=>$('syAsk').hidden=!$('syAsk').hidden;
+const leave=async()=>{clearTimeout(syncT);sync=null;syncMsg='';await store(t=>t.objectStore('meta').delete('sync'));copyOut();drawSync()};
+$('syOne').onclick=leave;
+$('syAll').onclick=async()=>{$('syE').textContent='กำลังลบ...';try{await syncing;await call(await keys(sync.code),'DELETE');await leave();$('syE').textContent=''}catch(e){$('syE').textContent=e.say?e.message:'ลบไม่สำเร็จ ยังซิงก์อยู่เหมือนเดิม'}};
+addEventListener('online',()=>syncNow());
 
 // ข้ามเที่ยงคืนตอนเปิดแอปค้าง
 addEventListener('resize',()=>{draw();drawFx()});
-const tick=()=>{if(!document.hidden&&seen!==today()){if(view===seen.slice(0,7))view=today().slice(0,7);seen=today();draw();idle();getRate()}if(!document.hidden)getHist()};
+const tick=()=>{if(!document.hidden&&seen!==today()){if(view===seen.slice(0,7))view=today().slice(0,7);seen=today();draw();idle();getRate()}if(!document.hidden){getHist();if(Date.now()-syncAt>55e3)syncNow()}};
 document.addEventListener('visibilitychange',tick);setInterval(tick,30000);
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({view,F:$('dlg').open?F:null,v:['amount','rate','note','date'].map(i=>$(i).value)}));
 async function start(d){
   drawPrefs();
   for(let i=0;i<3&&!loaded;i++)try{
-    await openDb();const t=db.transaction(['items','meta']),m=t.objectStore('meta'),r=await Promise.all([wrap(t.objectStore('items').getAll()),wrap(m.get('rate')),wrap(m.get('hist')),wrap(m.get('cycle'))]);
-    items=r[0];rate=r[1]||null;hist=r[2]||null;cycle=r[3]||cycle;loaded=true;navigator.storage?.persist?.().catch(()=>{});
+    await openDb();const t=db.transaction(['items','meta']),m=t.objectStore('meta'),r=await Promise.all([wrap(t.objectStore('items').getAll()),wrap(m.get('rate')),wrap(m.get('hist')),wrap(m.get('cycle')),wrap(m.get('dead')),wrap(m.get('sync'))]);
+    items=r[0];rate=r[1]||null;hist=r[2]||null;cycle=r[3]||cycle;dead=r[4]||{};sync=r[5]||null;clock=Math.max(0,cycle.m||0,...items.map(x=>x.m||0),...Object.values(dead));loaded=true;navigator.storage?.persist?.().catch(()=>{});
   }catch(e){db=null;await new Promise(r=>setTimeout(r,300))}
   const spare=copyIn();
   if(!items.length&&spare.items.length){
     // ฐานข้อมูลหลักว่างแต่สำเนายังอยู่
-    items=spare.items;if(!cycle.pay&&!cycle.anchor&&spare.cycle)cycle=spare.cycle;
-    if(loaded&&await store(t=>{items.forEach(x=>t.objectStore('items').put(x));t.objectStore('meta').put(cycle,'cycle')}))warn('ข้อมูลหลักหายไป แอปกู้คืนจากสำเนาในเครื่องให้แล้ว '+items.length+' รายการ');
+    items=spare.items;if(!cycle.pay&&!cycle.anchor&&spare.cycle)cycle=spare.cycle;if(!sync&&typeof spare.sync==='string')sync={code:spare.sync};
+    if(loaded&&await store(t=>{const k=t.objectStore('meta');items.forEach(x=>t.objectStore('items').put(x));k.put(cycle,'cycle');if(sync)k.put(sync,'sync')}))warn('ข้อมูลหลักหายไป แอปกู้คืนจากสำเนาในเครื่องให้แล้ว '+items.length+' รายการ');
   }
   if(!loaded)warn(items.length?'เปิดฐานข้อมูลไม่ได้ กำลังแสดงจากสำเนา ปิดแล้วเปิดแอปใหม่ก่อนจดเพิ่ม':'เบราว์เซอร์นี้ไม่ให้เก็บข้อมูล จดแล้วจะบันทึกไม่ได้ (โหมดส่วนตัวหรือเปล่า?)');
   else if(phone&&!standalone&&!preview&&$('warn').hidden)warn('เปิดจากเบราว์เซอร์อยู่ ข้อมูลแยกกับไอคอนบนหน้าโฮม ให้จดจากไอคอนที่เดียว');
   if(preview&&db)warn('หน้านี้ไว้ลองเล่น ข้อมูลอาจหายได้ และต้องกรอกเรตเอง ตัวจริงต้องเอาไฟล์ไปวางบนโฮสต์');
   if(d?.view)view=d.view;draw();idle();
   if(d?.F){openForm(null,d.F.type);F=d.F;['amount','rate','note','date'].forEach((i,k)=>$(i).value=d.v[k]);form()}
-  drawFx();getRate();getHist();
+  drawFx();getRate();getHist();drawSync();syncNow();
 }
 if(hot?.ready)hot.ready(start);else start(hot?.data);
-if(!preview&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// ---------- อัปเดตแอป ----------
+// iPhone ปลุกแอปเดิมขึ้นมาโดยไม่โหลดหน้าใหม่ เลยต้องเช็กเองทุกครั้งที่กลับเข้าแอป
+if(!preview&&'serviceWorker' in navigator){
+  const sw=navigator.serviceWorker,had=!!sw.controller;let reg=null,last=0,ready=false;
+  const busy=()=>!!document.querySelector('dialog[open]');
+  const swap=()=>{if(ready&&!busy())location.reload()};
+  sw.addEventListener('controllerchange',()=>{if(had&&!ready){ready=true;swap()}}); // ตัวใหม่พร้อม: เปิดใหม่ให้เอง ถ้ากำลังกรอกอยู่ให้รอปิดฟอร์มก่อน
+  document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>setTimeout(swap,1500)));
+  const check=async force=>{if(!reg||!force&&Date.now()-last<6e4)return;last=Date.now();return reg.update()};
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>{reg=r;last=Date.now()}).catch(()=>{});
+  sw.ready.then(r=>r.active.postMessage('pics')); // เติมรูปที่ยังโหลดไม่ครบ
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();check().catch(()=>{})}});
+  $('upd').onclick=async()=>{
+    $('updM').textContent='กำลังเช็ก...';
+    try{
+      reg??=await sw.register('sw.js',{updateViaCache:'none'});await check(true);
+      $('updM').textContent=reg.installing||reg.waiting||ready?'เจอเวอร์ชันใหม่ กำลังโหลด เดี๋ยวแอปเปิดใหม่ให้เอง':'ใช้เวอร์ชันล่าสุดอยู่แล้ว';
+    }catch(e){$('updM').textContent='เช็กไม่ได้ เน็ตที่ใช้อยู่เข้าลิงก์ของแอปไม่ได้ ลองเปิด VPN แล้วกดใหม่'}
+  };
+}
 }
 </script>
 </body>

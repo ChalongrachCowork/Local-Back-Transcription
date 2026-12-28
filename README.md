@@ -1,8 +1,8 @@
 # รายรับรายจ่าย (หยวน / บาท)
 
-เว็บแอปจดรายรับรายจ่ายส่วนตัวสำหรับคนไทยที่ใช้เงินหยวน เปิดบน iPhone แบบ Add to Home Screen ได้ ใช้ออฟไลน์ได้ และเก็บข้อมูลไว้ในเครื่องเท่านั้น
+เว็บแอปจดรายรับรายจ่ายส่วนตัวสำหรับคนไทยที่ใช้เงินหยวน เปิดบน iPhone แบบ Add to Home Screen ได้ ใช้ออฟไลน์ได้ และเก็บข้อมูลไว้ในเครื่อง
 
-*A personal, offline-first income and expense tracker (PWA) for Thai users living with yuan. No server, no account, no tracking, no dependencies.*
+*A personal, offline-first income and expense tracker (PWA) for Thai users living with yuan. No account, no tracking, no runtime dependencies. Optional end-to-end encrypted sync on Cloudflare Workers.*
 
 ![ท่าทางมาสคอตทั้ง 4 ชุด](docs/mascot-poses.png)
 
@@ -14,6 +14,7 @@
 - มาสคอตเปลี่ยนชุดตามงบต่อวัน (40 / 30 / 20 หยวน) และมีท่าทางกับคำพูดตามสิ่งที่จด
 - กราฟเรตหยวน-บาทรายวัน พร้อมบอกว่าช่วงนี้แลกถูกหรือแพงเทียบกับค่าเฉลี่ย 30 วัน
 - นำเข้าบิล WeChat Pay (.xlsx / .csv) โดยอ่านไฟล์ในเครื่อง
+- ซิงก์หลายเครื่องแบบเข้ารหัสจากต้นทางถึงปลายทาง (ไม่เปิดก็ใช้แอปได้ครบ)
 - สำรองข้อมูลแบบตั้งรหัสได้ (PBKDF2 + AES-GCM)
 
 ## สร้างไฟล์สำหรับขึ้นโฮสต์
@@ -28,6 +29,16 @@ python3 build.py
 
 ควรใช้โดเมนแยกสำหรับแอปนี้ เพราะเว็บอื่นบน origin เดียวกันอ่านข้อมูลที่เก็บในเบราว์เซอร์ร่วมกันได้
 
+## ซิงก์
+
+`worker/index.js` เป็นเซิร์ฟเวอร์เล็กๆ บน Cloudflare Workers เก็บข้อมูลใน Durable Object (ฐานข้อมูล SQLite เล็กๆ ที่ผูกกับ Worker)
+
+- เครื่องแรกสุ่มรหัส 120 บิต แล้วแตกด้วย HKDF เป็นชื่อห้อง กุญแจเข้าห้อง และกุญแจล็อกข้อมูล เซิร์ฟเวอร์ไม่เคยได้กุญแจล็อกข้อมูล
+- ข้อมูลถูกบีบอัดแล้วล็อกด้วย AES-GCM ในเครื่องก่อนส่ง
+- รวมข้อมูลทีละรายการ ใช้อันที่แก้ล่าสุด และจำรายการที่ลบไว้ เซิร์ฟเวอร์ปฏิเสธการเขียนทับถ้าเครื่องนั้นยังไม่เห็นข้อมูลล่าสุด
+
+ตั้งค่าใน Cloudflare Workers Builds: Build command `python3 build.py`, Deploy command `npx wrangler deploy` และแก้ `name` ใน `wrangler.jsonc` ให้ตรงกับชื่อ Worker ของตัวเอง
+
 ## โครงสร้าง
 
 | ที่อยู่ | คืออะไร |
@@ -35,6 +46,7 @@ python3 build.py
 | `app/index.html` | ตัวแอปทั้งหมด (HTML, CSS, JS) |
 | `app/*.webp` | รูปมาสคอตแบบภาพ ชื่อไฟล์คือ ตัว-ชุด-ท่า |
 | `app/sw.js` | ทำให้เปิดออฟไลน์ได้ แก้แอปแล้วต้องเปลี่ยนเลขเวอร์ชันในนี้ |
+| `worker/index.js` | เซิร์ฟเวอร์ซิงก์ |
 | `build.py` | แยกสคริปต์ออกและใส่กฎ Content-Security-Policy |
 | `tests/` | เทสต์ผ่านเบราว์เซอร์ด้วย Playwright |
 

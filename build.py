@@ -2,7 +2,7 @@
 import re,shutil,os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 shutil.rmtree('dist',ignore_errors=True);shutil.copytree('app','dist')
-s=open('app/index.html').read();m=re.findall(r'<script>\n(.*?)</script>',s,re.S);assert len(m)==1
+s=open('app/index.html').read();v=re.search(r"VERSION='([\d.]+)'",s)[1];assert "money-"+v+"'" in open('app/sw.js').read(),'เลขเวอร์ชันใน index.html กับ sw.js ไม่ตรงกัน';m=re.findall(r'<script>\n(.*?)</script>',s,re.S);assert len(m)==1
 open('dist/app.js','w').write(m[0])
 s=s.replace('<script>\n'+m[0]+'</script>','<script src="app.js"></script>');assert not re.search(r'\son\w+="',s)
 csp="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.frankfurter.dev https://open.er-api.com; base-uri 'none'; form-action 'none'"
