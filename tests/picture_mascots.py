@@ -8,7 +8,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome');c=b.new_context(viewport={'width':390,'height':560},device_scale_factor=2,timezone_id='Asia/Shanghai',reduced_motion='reduce')
     g=c.new_page();g.on('pageerror',lambda e:print('ERR',e));g.on('console',lambda m:print('CSP',m.text) if 'Content Security' in m.text else 0);g.goto('http://localhost:8144/');g.wait_for_timeout(2500)
-    print('cached',g.evaluate("caches.open('money-1.8').then(c=>c.keys()).then(k=>k.length)"));srv.terminate();time.sleep(.3);c.set_offline(True)
+    print('cached',g.evaluate("caches.open('money-1.9').then(c=>c.keys()).then(k=>k.length)"));srv.terminate();time.sleep(.3);c.set_offline(True)
     ims=[]
     for mk in('dog','kitty'):
       g.evaluate(f"localStorage.setItem('prefs',JSON.stringify({{theme:'auto',mascot:'{mk}'}}))");g.reload();g.wait_for_timeout(500)

@@ -16,7 +16,7 @@ const num=s=>{s=String(s).replace(/[,\s]/g,'');return /^(\d+\.?\d*|\.\d+)$/.test
 const okDate=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&new Date(d+'T00:00:00Z').toJSON()?.slice(0,10)===d;
 const okRate=v=>v>2&&v<12; // เรตกลางที่เพี้ยนเกินนี้ถือว่าข้อมูลผิด ไม่เอามาใช้
 const preview=window.top!==window.self;
-const VERSION='1.8'; // ต้องตรงกับเลขใน sw.js
+const VERSION='1.9'; // ต้องตรงกับเลขใน sw.js
 let items=[],rate=null,view=today().slice(0,7),seen=today(),F=null,db=null,undo=null,timer;
 
 // ---------- เก็บข้อมูลในเครื่อง (IndexedDB) ----------
@@ -180,7 +180,7 @@ function drawPrefs(){
 }
 const setPref=(k,v)=>{prefs[k]=v;try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch(e){}drawPrefs()};
 $('theme').onclick=e=>{const b=e.target.closest('button');if(b)setPref('theme',b.dataset.v)};
-$('masc').onclick=e=>{const b=e.target.closest('button');if(b){setPref('mascot',b.dataset.v);drawBody();$('masc').querySelector(`[data-v=${b.dataset.v}]`)?.focus()}};
+$('masc').onclick=e=>{const b=e.target.closest('button');if(b){setPref('mascot',b.dataset.v);drawBody();drawSum();$('masc').querySelector(`[data-v=${b.dataset.v}]`)?.focus()}};
 
 let shown='',pose='idle';
 const warm=new Map();
@@ -218,7 +218,7 @@ function draw(){
   $('openPay').textContent=!cycle.pay?'ตั้งวันเงินเข้า (ตอนนี้คิดถึงสิ้นเดือน)':isPay?'วันนี้วันเงินเข้า อย่าลืมจด':`เงินเข้า ${dShort(c.pay)} อีก ${c.days} วัน`;
   $('carry').hidden=!c.carry||c.state==='future';$('carry').textContent='เหลือ รวมยอดยกมา '+fmt(c.carry)+' แล้ว';
   $('big').style.fontSize=Math.min(64,Math.max(20,$('big').clientWidth/($('big').textContent.length*.62)))+'px';
-  drawPet(c);
+  drawPet(c);drawSum();
   const mx=Math.max(...c.per,1);
   $('days').innerHTML=c.per.map((v,i)=>`<i class="${c.state==='now'&&i+1===c.d?'now':c.state==='future'||(c.state==='now'&&i+1>c.d)?'next':''}" style="height:${v/mx*100}%"></i>`).join('');
   $('days').setAttribute('aria-label','รายจ่ายแต่ละวัน สูงสุด '+fmt(Math.max(...c.per)));
@@ -245,7 +245,66 @@ async function getRate(){
   }catch(e){}
 }
 
-// ---------- หน้า 2: เรตย้อนหลัง ----------
+// ---------- หน้าสรุป: เค้กรายจ่ายรายวัน / รายเดือน ----------
+const HUE={'อาหาร':'#ffb35c','เดินทาง':'#6bb8f2','ค่าห้อง น้ำ ไฟ':'#ff8a80','ของใช้':'#ffdf6b','การเรียน':'#7fd6a4','สุขภาพ':'#ff9ecb','บันเทิง':'#b89ce8','อื่นๆ':'#d8cbb8'};
+const SHORT={'ค่าห้อง น้ำ ไฟ':'ค่าห้อง'};
+const S={d:{at:today(),sel:null},m:{at:today().slice(0,7),sel:null}};
+// ปัดเป็น % เต็มให้รวมได้ 100 พอดี: ปัดลงก่อน แล้วแจกส่วนที่ขาดให้ตัวที่เศษเยอะสุด
+function percents(v){const t=v.reduce((a,b)=>a+b,0),r=v.map(x=>x/t*100),o=r.map(Math.floor);let left=100-o.reduce((a,b)=>a+b,0);r.map((x,i)=>[x-o[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,left).forEach(x=>o[x[1]]++);return o}
+const pcOf=n=>n<1?'<1%':n+'%';
+function cake(g){
+  const C=180,Y=140,r=74,pt=(a,q)=>[C+Math.sin(a)*q,Y-Math.cos(a)*q],f=n=>n.toFixed(1),ring=Array.from({length:26},(_,i)=>{const [x,y]=pt(i/26*Math.PI*2,77);return dot(f(x),f(y),9.5,'#fff6e6')}).join('');
+  const plate='<ellipse cx="180" cy="152" rx="98" ry="94" fill="#2a1748" opacity=".45"/>'+dot(C,Y,96,'#e9e0f7')+dot(C,Y,90,'#fff');
+  if(!g.length)return plate+`<circle cx="180" cy="140" r="66" fill="none" stroke="#e9e0f7" stroke-width="3"/>`+dot(168,150,3,'#e6bd9a')+dot(190,158,2.5,'#e6bd9a')+dot(196,138,2,'#e6bd9a');
+  let a=0;const T=g.reduce((t,x)=>t+x.v,0);
+  g.forEach(x=>{x.a0=a;a+=x.v/T*Math.PI*2;x.a1=a;x.mid=(x.a0+x.a1)/2});
+  const slices=g.map(x=>{const [x0,y0]=pt(x.a0,r),[x1,y1]=pt(x.a1,r),big=x.a1-x.a0>Math.PI?1:0,[mx,my]=pt(x.mid,x.on&&g.length>1?11:0);
+    const d=g.length===1?`M${C} ${Y-r}A${r} ${r} 0 1 1 ${C-.01} ${Y-r}Z`:`M${C} ${Y}L${f(x0)} ${f(y0)}A${r} ${r} 0 ${big} 1 ${f(x1)} ${f(y1)}Z`;
+    return `<path class="sl" data-k="${x.k}" d="${d}" fill="${HUE[x.k]}" stroke="#fff6e6" stroke-width="3" stroke-linejoin="round" style="transform:translate(${f(mx-C)}px,${f(my-Y)}px)"/>`}).join('');
+  // ป้ายชี้: แยกซ้ายขวา แล้วดันกันไม่ให้ทับ
+  // ชิ้นเล็กกว่า 5% ตั้งแต่ 2 ชิ้นขึ้นไป รวมเป็นป้ายเดียว รายละเอียดอยู่ในรายการด้านล่าง
+  const tiny=g.filter(x=>x.p<5),lab=tiny.length>1?[...g.filter(x=>x.p>=5),{k:`อีก ${tiny.length} หมวด`,p:tiny.reduce((t,x)=>t+x.p,0),mid:(tiny[0].a0+tiny.at(-1).a1)/2}]:g;
+  let tags='';
+  for(const side of [1,-1]){
+    const L=lab.filter(x=>(Math.sin(x.mid)>=0?1:-1)===side).map(x=>({x,y:pt(x.mid,104)[1]})).sort((p,q)=>p.y-q.y),gap=Math.min(40,250/Math.max(L.length,1));
+    L.forEach((o,i)=>{o.y=Math.max(o.y,i?L[i-1].y+gap:20)});
+    for(let i=L.length-1,m=262;i>=0;i--){L[i].y=Math.min(L[i].y,m);m=L[i].y-gap}
+    L.forEach(({x,y})=>{const [ax,ay]=pt(x.mid,r-8),bx=C+side*108,tx=C+side*114;
+      tags+=line(`M${f(ax)} ${f(ay)}L${f(bx)} ${f(y)}`,'#fff',1.6)+dot(f(ax),f(ay),3.5,'#fff')+`<text x="${tx}" y="${f(y-1)}" text-anchor="${side>0?'start':'end'}"><tspan class="pct">${pcOf(x.p)}</tspan><tspan x="${tx}" dy="16">${SHORT[x.k]||x.k}</tspan></text>`});
+  }
+  return plate+ring+slices+tags;
+}
+const SAY={'อาหาร':'กินเก่งนะเรา','เดินทาง':'ออกไปเที่ยวบ่อยนะ','ค่าห้อง น้ำ ไฟ':'ที่ซุกหัวนอน จำเป็นๆ','ของใช้':'ถุงเต็มมือเลย','การเรียน':'ลงทุนกับสมอง คุ้ม','สุขภาพ':'ดูแลตัวเองดีมาก','บันเทิง':'ความสุขก็สำคัญนะ','อื่นๆ':'ไปลองดูว่ามีอะไรบ้าง'};
+function drawSum(){
+  const old=$('swipe').contains(document.activeElement)?[document.activeElement.closest('.sp').id,document.activeElement.dataset]:null;
+  for(const w of ['d','m']){
+    const st=S[w],L=items.filter(x=>x.type==='out'&&(w==='d'?x.date===st.at:x.date.startsWith(st.at))),by={};
+    for(const x of L)(by[x.cat]??={k:x.cat,v:0,L:[]}).v+=x.thb,by[x.cat].L.push(x);
+    const g=Object.values(by).filter(x=>x.v>0).sort((a,b)=>b.v-a.v||(a.k<b.k?-1:1)),T=g.reduce((t,x)=>t+x.v,0);
+    percents(g.map(x=>x.v)).forEach((n,i)=>g[i].p=n);
+    if(!g.some(x=>x.k===st.sel))st.sel=null;
+    const top=g.find(x=>x.k===st.sel)||g[0];g.forEach(x=>x.on=x.k===st.sel);
+    const t=today(),now=w==='d'?st.at===t:st.at===t.slice(0,7),yr=+st.at.slice(0,4)===+t.slice(0,4)?'':' '+st.at.slice(0,4);
+    const name=w==='d'?(now?'วันนี้':dShort(st.at)+yr):M[+st.at.slice(5,7)-1]+yr,nw=w==='d'?'วัน':'เดือน';
+    const say=!top?(now?`${w==='d'?'วันนี้':'เดือนนี้'}ยังไม่ได้จ่ายเลย จานยังสะอาดอยู่`:`${nw}นั้นไม่ได้จ่ายอะไรเลย`):st.sel?`${top.k} ${fmt(top.v)} จาก ${top.L.length} รายการ ${SAY[top.k]}`:g.length===1?`จ่ายแค่${top.k}อย่างเดียว ${SAY[top.k]}`:`หมดไปกับ${top.k}เยอะสุด ${pcOf(top.p)} ${SAY[top.k]}`;
+    $('sp'+w).innerHTML=`<div class="top2"><div class="w"><div class="nav"><button data-go="-1" aria-label="${nw}ก่อนหน้า">‹</button><b>${name}<br><span style="font-size:15px;font-weight:500;color:#ddd0f7">จ่ายไป ${fmt(T)}</span></b><button data-go="1" aria-label="${nw}ถัดไป">›</button></div>
+<svg class="cake" viewBox="0 0 360 276" role="img" aria-label="${esc(g.length?'สัดส่วนรายจ่าย '+g.map(x=>x.k+' '+pcOf(x.p)).join(' '):'ยังไม่มีรายจ่าย')}">${cake(g)}</svg>
+<div class="tell">${pet(shown||'chill',top?KEYPOSE[top.k]:'idle')}<p role="status">${esc(say)}</p></div></div></div>
+<div class="w" style="padding-top:14px">${g.map(x=>`<button class="sr" data-k="${x.k}" aria-pressed="${x.on}"><i style="background:${HUE[x.k]}"></i><b>${x.k}</b><span class="n">${fmt(x.v)}</span><span class="p">${pcOf(x.p)}</span>${x.on?`<small>${x.L.slice().sort((a,b)=>b.thb-a.thb).slice(0,5).map(i=>esc((i.note||(w==='m'?dShort(i.date):'ไม่มีโน้ต'))+' '+fmt(i.thb))).join('<br>')}${x.L.length>5?'<br>และอีก '+(x.L.length-5)+' รายการ':''}</small>`:''}</button>`).join('')}</div>`;
+  }
+  if(old){const q=old[1].k?`.sr[data-k="${old[1].k}"]`:old[1].go?`[data-go="${old[1].go}"]`:'';if(q)$(old[0]).querySelector(q)?.focus({preventScroll:true})}
+}
+const swipe=$('swipe'),segMark=()=>{const k=Math.round(swipe.scrollLeft/swipe.clientWidth)?'m':'d';$('sseg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k))};
+swipe.addEventListener('scroll',segMark,{passive:true});segMark();
+$('sseg').onclick=e=>{const b=e.target.closest('button');if(b)swipe.scrollTo({left:b.dataset.v==='m'?swipe.clientWidth:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+swipe.onclick=e=>{
+  const w=e.target.closest('.sp')?.id.slice(2),go=e.target.closest('[data-go]'),k=e.target.closest('[data-k]');if(!w)return;
+  if(go){const n=+go.dataset.go,a=S[w].at;S[w].sel=null;S[w].at=w==='d'?iso(new Date(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8)+n)):month(a+'-01',1,n).slice(0,7)}
+  else if(k)S[w].sel=S[w].sel===k.dataset.k?null:k.dataset.k;else return;
+  drawSum();
+};
+
+// ---------- หน้าเรต: เรตย้อนหลัง ----------
 const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
 const pc=x=>(x>0?'+':x<0?'-':'')+Math.abs(x).toFixed(2)+'%',dir=x=>Math.abs(x)<.005?'':x>0?'up':'dn';
 let hist=null,tried=0,range=30,sel=null,fxBusy=false;
@@ -425,7 +484,7 @@ $('form').onsubmit=async e=>{
   const nr=x.cur==='CNY'&&!F.id&&(!rate||rate.v!==r)?{v:r,src:'me',date:today()}:null;
   saving=true;const done=await commit({put:[x],rate:nr});saving=false;if(!done)return;
   try{localStorage.cur=x.cur}catch(e){}
-  view=date.slice(0,7);$('dlg').close();const was=shown,isNew=!F.id;draw();react(x,was,isNew);
+  view=date.slice(0,7);$('dlg').close();const was=shown,isNew=!F.id;if(x.type==='out'){S.d={at:date,sel:null};S.m={at:date.slice(0,7),sel:null}}draw();react(x,was,isNew);
 };
 $('del').onclick=async()=>{const x=items.find(i=>i.id===F.id);if(!x||!await commit({del:[x.id]}))return;
   $('dlg').close();draw();say('del','hop');toast('ลบแล้ว',()=>commit({put:[x]}))};
@@ -704,7 +763,7 @@ addEventListener('online',()=>syncNow());
 
 // ข้ามเที่ยงคืนตอนเปิดแอปค้าง
 addEventListener('resize',()=>{draw();drawFx()});
-const tick=()=>{if(!document.hidden&&seen!==today()){if(view===seen.slice(0,7))view=today().slice(0,7);seen=today();draw();idle();getRate()}if(!document.hidden){getHist();if(Date.now()-syncAt>55e3)syncNow()}};
+const tick=()=>{if(!document.hidden&&seen!==today()){if(view===seen.slice(0,7))view=today().slice(0,7);if(S.d.at===seen)S.d.at=today();if(S.m.at===seen.slice(0,7))S.m.at=today().slice(0,7);seen=today();draw();idle();getRate()}if(!document.hidden){getHist();if(Date.now()-syncAt>55e3)syncNow()}};
 document.addEventListener('visibilitychange',tick);setInterval(tick,30000);
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({view,F:$('dlg').open?F:null,v:['amount','rate','note','date'].map(i=>$(i).value)}));

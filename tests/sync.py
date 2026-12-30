@@ -24,8 +24,8 @@ with sync_playwright() as p:
     c1,A=dev('A');c2,B=dev('B')
     wire=[];c1.on('request',lambda r:wire.append(r) if '/sync/' in r.url else 0)
     add(A,'#addIn',1000);add(B,'#addOut',50,'จากเครื่อง B')
-    A.click('.tabs [data-p="2"]');A.wait_for_timeout(500);A.click('#syNew');A.wait_for_selector('#syCode',state='visible',timeout=9000);code=A.inner_text('#syC');print('code shape',bool(re.fullmatch('([2-9A-HJ-NP-Z]{4}-){5}[2-9A-HJ-NP-Z]{4}',code)),A.inner_text('#syS'))
-    B.click('.tabs [data-p="2"]');B.wait_for_timeout(500);B.click('#syJoin');B.fill('#syIn','ABC');B.click('#syF .main');print('short code:',B.inner_text('#syE'))
+    A.click('.tabs [data-p="3"]');A.wait_for_timeout(500);A.click('#syNew');A.wait_for_selector('#syCode',state='visible',timeout=9000);code=A.inner_text('#syC');print('code shape',bool(re.fullmatch('([2-9A-HJ-NP-Z]{4}-){5}[2-9A-HJ-NP-Z]{4}',code)),A.inner_text('#syS'))
+    B.click('.tabs [data-p="3"]');B.wait_for_timeout(500);B.click('#syJoin');B.fill('#syIn','ABC');B.click('#syF .main');print('short code:',B.inner_text('#syE'))
     B.fill('#syIn','2222-2222-2222-2222-2222-2222');B.click('#syF .main');wt(B,'syE');print('wrong code:',B.inner_text('#syE'))
     B.fill('#syIn',code.lower());B.click('#syF .main');B.wait_for_selector('#syOn',state='visible',timeout=9000)
     go(A);print('1 both merged',st(A)==st(B),st(A))
@@ -55,4 +55,4 @@ with sync_playwright() as p:
     room=r.url.split('/sync/')[1];ok='Bearer '+'a'*64
     print('10 no key',raw('GET','sync/'+room),'| wrong key read',raw('GET','sync/'+room,{'authorization':ok}),'| wrong key delete',raw('DELETE','sync/'+room,{'authorization':ok}),'| other site',raw('GET','sync/'+room,{'authorization':ok,'sec-fetch-site':'cross-site'}),'| 2MB',raw('PUT','sync/'+room,{'authorization':ok,'x-rev':'0'},b'x'*2_000_000),'| new rooms',[raw('PUT','sync/'+c*32,{'authorization':ok,'x-rev':'0'},b'x') for c in'bcd'])
     for c in'bc':raw('DELETE','sync/'+c*32,{'authorization':ok})
-    A.click('.tabs [data-p="2"]');A.wait_for_timeout(400);A.screenshot(path='/tmp/sy1.png');A.click('#syStop');A.click('#syAll');A.wait_for_selector('#syOff',state='visible',timeout=8000);print('11 deleted on server ->',raw('GET','sync/'+room,{'authorization':dict(r.headers)['authorization']}),'A keeps',A.evaluate("document.querySelectorAll('.it').length"))
+    A.click('.tabs [data-p="3"]');A.wait_for_timeout(400);A.screenshot(path='/tmp/sy1.png');A.click('#syStop');A.click('#syAll');A.wait_for_selector('#syOff',state='visible',timeout=8000);print('11 deleted on server ->',raw('GET','sync/'+room,{'authorization':dict(r.headers)['authorization']}),'A keeps',A.evaluate("document.querySelectorAll('.it').length"))

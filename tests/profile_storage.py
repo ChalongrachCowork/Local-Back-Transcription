@@ -12,7 +12,7 @@ try:
     g=c.new_page();g.on('pageerror',lambda e:print('ERR',e));g.on('console',lambda m:print('CSP',m.text) if 'Content Security' in m.text else 0);g.goto(U);g.wait_for_timeout(500)
     def add(a):g.click('#addIn');g.click('#curs [data-v=CNY]');g.fill('#amount',a);g.click('#save');g.wait_for_timeout(200)
     add('500')
-    g.click('.tabs [data-p="2"]');g.wait_for_timeout(300);g.screenshot(path='/tmp/v0.png')
+    g.click('.tabs [data-p="3"]');g.wait_for_timeout(300);g.screenshot(path='/tmp/v0.png')
     g.click('#masc [data-v=cat]');g.click('#theme [data-v=dark]');g.wait_for_timeout(100);g.screenshot(path='/tmp/v1.png')
     print(g.inner_text('#infN'),g.inner_text('#infW'),'| bg',g.evaluate("getComputedStyle(document.body).backgroundColor"),'scroll',g.evaluate('document.documentElement.scrollWidth'))
     g.reload();g.wait_for_timeout(500);print('kept:',g.evaluate("[document.documentElement.dataset.theme,localStorage.prefs]"));g.screenshot(path='/tmp/v2.png')
